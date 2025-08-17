@@ -1,0 +1,101 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: edgeconnect-postgres
+    environment:
+      POSTGRES_DB: edgeconnect_iot
+      POSTGRES_USER: edgeconnect
+      POSTGRES_PASSWORD: secure_password_123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./src/database/init:/docker-entrypoint-initdb.d
+    networks:
+      - edgeconnect-network
+
+  influxdb:
+    image: influxdb:2.7-alpine
+    container_name: edgeconnect-influxdb
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: admin
+      DOCKER_INFLUXDB_INIT_PASSWORD: secure_password_123
+      DOCKER_INFLUXDB_INIT_ORG: edgeconnect
+      DOCKER_INFLUXDB_INIT_BUCKET: telemetry
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: edgeconnect_admin_token_123
+    ports:
+      - "8086:8086"
+    volumes:
+      - influxdb_data:/var/lib/influxdb2
+    networks:
+      - edgeconnect-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: edgeconnect-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - edgeconnect-network
+
+  mqtt-broker:
+    image: eclipse-mosquitto:2.0
+    container_name: edgeconnect-mqtt
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ./src/mqtt/config:/mosquitto/config
+      - ./src/mqtt/data:/mosquitto/data
+      - ./src/mqtt/logs:/mosquitto/logs
+    networks:
+      - edgeconnect-network
+
+  # Optional: MQTT over WebSockets for browser clients
+  mqtt-ws:
+    image: eclipse-mosquitto:2.0
+    container_name: edgeconnect-mqtt-ws
+    ports:
+      - "9002:9001"
+    volumes:
+      - ./src/mqtt/config-ws:/mosquitto/config
+      - ./src/mqtt/data-ws:/mosquitto/data
+      - ./src/mqtt/logs-ws:/mosquitto/logs
+    networks:
+      - edgeconnect-network
+
+  ml-service:
+    image: node:18-alpine
+    container_name: edgeconnect-ml
+    working_dir: /app
+    command: sh -c "node -e 'console.log(\"ML service placeholder\")'"
+    environment:
+      - MODEL_PATH=/models
+    volumes:
+      - ./models:/models
+    networks:
+      - edgeconnect-network
+
+  ota-storage:
+    image: nginx:alpine
+    container_name: edgeconnect-ota-storage
+    volumes:
+      - ./firmware:/usr/share/nginx/html/firmware:ro
+    ports:
+      - "8088:80"
+    networks:
+      - edgeconnect-network
+
+volumes:
+  postgres_data:
+  influxdb_data:
+  redis_data:
+
+networks:
+  edgeconnect-network:
+    driver: bridge
